@@ -124,7 +124,7 @@ them all. If it reads 1.0 while working hard, you are on one account.
 | Client | How | Auth |
 |---|---|---|
 | Codex CLI | `~/.codex/config.toml` → `model_provider = "codex-lb"` | literal `http_headers` Authorization in the config, so no env var is needed anywhere |
-| pi | `codex-pool` provider (whole pool), or a per-account slot | `~/.pi/agent/auth.json` / settings env |
+| pi | `codex-pool` provider (whole pool), or a per-account slot | pool key from `CODEX_LB_API_KEY` / `~/.config/codex-lb/api.key`; direct slots use `~/.pi/agent/auth.json` |
 | OpenCode | provider `codex-lb` in `~/.config/opencode/opencode.json` | literal key in the config |
 
 The pool enforces API-key auth, so a request without a valid pool key is
