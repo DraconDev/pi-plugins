@@ -34,14 +34,24 @@ const API = "openai-codex-responses";
 // When it is running, "codex-pool" is one provider backed by every account in
 // the pool — useful for "just use whatever has quota left" work. The per-account
 // slots below stay direct (no proxy in the request path).
-const POOL_BASE_URL = process.env.CODEX_LB_BASE_URL ?? "http://127.0.0.1:2455/v1";
+//
+// Use the pool's Codex-compatible route by default. It keeps request affinity
+// and the pool's Codex routing semantics while still using Pi's standard
+// OpenAI Responses adapter. The native `openai-codex-responses` adapter cannot
+// be used here because it expects a ChatGPT JWT and extracts an account id from
+// it, while codex-lb client keys are `sk-clb-*` API keys.
+const POOL_BASE_URL = process.env.CODEX_LB_BASE_URL ?? "http://127.0.0.1:2455/backend-api/codex";
 const POOL_API = "openai-responses";
 const POOL_KEY_PATHS = [
+	process.env.CODEX_LB_API_KEY_FILE,
 	join(homedir(), ".config", "codex-lb", "api.key"),
 	join(homedir(), ".codex-lb", "api.key"),
-];
+].filter((path): path is string => Boolean(path));
 
 function readPoolKey(): string | undefined {
+	const envKey = process.env.CODEX_LB_API_KEY?.trim();
+	if (envKey) return envKey;
+
 	for (const path of POOL_KEY_PATHS) {
 		if (!existsSync(path)) continue;
 		try {
@@ -51,7 +61,7 @@ function readPoolKey(): string | undefined {
 			/* ignore unreadable key file */
 		}
 	}
-	return process.env.CODEX_LB_API_KEY?.trim() || undefined;
+	return undefined;
 }
 
 interface AccountSpec {
@@ -115,11 +125,10 @@ export default function (pi: ExtensionAPI) {
 
 	const poolKey = readPoolKey();
 	if (poolKey) {
-		// The pool speaks the standard Responses API, not the Codex-lite dialect.
-		// Pi sends Codex's "additional_tools" bundle when a model declares
-		// supportsAdditionalTools; codex-lb then takes the Codex-lite lane, whose
-		// upstream requires parallel_tool_calls=false. Dropping the Codex-only
-		// compat flags keeps pi on the plain Responses path.
+		// Pi's standard Responses adapter should send the OpenAI-compatible
+		// request shape. Do not advertise Pi's Codex-only `additional_tools`
+		// bundle to the pool route, since that bundle is only valid with a
+		// ChatGPT OAuth token and the pool authenticates with an API key.
 		const poolModels = (models as Record<string, unknown>[]).map(model => {
 			const compat = { ...((model.compat as Record<string, unknown>) ?? {}) };
 			delete compat.supportsAdditionalTools;

@@ -33,6 +33,12 @@ Default slots: `codex-owner`, `codex-seat2`, `codex-seat3`, `codex-seat4`,
 Models per slot mirror pi's `openai-codex` catalog (GPT-6.2 Astra/Sol down to
 GPT-5.6 Luna) — `models.json` in this directory.
 
+When `CODEX_LB_API_KEY` or `~/.config/codex-lb/api.key` is available, the
+extension also registers `codex-pool`. It uses the pool's
+`/backend-api/codex/responses` route with Pi's OpenAI Responses adapter, so the
+pool keeps account selection and request affinity while Pi authenticates with
+the `sk-clb-*` client key.
+
 ## Headless login
 
 ```
