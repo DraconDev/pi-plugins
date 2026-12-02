@@ -18,13 +18,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { OAuthCredentials, OAuthLoginCallbacks } from "@earendil-works/pi-ai";
 import {
 	loginBrowser,
 	loginDeviceCode,
 	refreshToken,
 	identityFromToken,
 	type Credential,
-	type OAuthCallbacks,
 } from "../src/codex-oauth.js";
 
 const BASE_URL = "https://chatgpt.com/backend-api";
@@ -71,6 +71,43 @@ interface AccountSpec {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
+function legacyOAuthCallbacks(callbacks: OAuthLoginCallbacks) {
+	return {
+		signal: callbacks.signal,
+		notify(info: { type: string; [key: string]: unknown }): void {
+			if (info.type === "auth_url" && typeof info.url === "string") {
+				callbacks.onAuth({
+					url: info.url,
+					instructions: typeof info.instructions === "string" ? info.instructions : undefined,
+				});
+				return;
+			}
+			if (info.type === "device_code" && typeof info.userCode === "string" && typeof info.verificationUri === "string") {
+				callbacks.onDeviceCode({
+					userCode: info.userCode,
+					verificationUri: info.verificationUri,
+					intervalSeconds: typeof info.intervalSeconds === "number" ? info.intervalSeconds : undefined,
+					expiresInSeconds: typeof info.expiresInSeconds === "number" ? info.expiresInSeconds : undefined,
+				});
+			}
+		},
+		async prompt(prompt: { type: string; message?: string; placeholder?: string }): Promise<string> {
+			if (prompt.type === "manual_code" && callbacks.onManualCodeInput) return callbacks.onManualCodeInput();
+			return callbacks.onPrompt({ message: prompt.message ?? "OpenAI OAuth input", placeholder: prompt.placeholder });
+		},
+	};
+}
+
+function oauthCredentials(credential: OAuthCredentials): Credential {
+	return {
+		type: "oauth",
+		access: credential.access,
+		refresh: credential.refresh,
+		expires: credential.expires,
+		accountId: typeof credential.accountId === "string" ? credential.accountId : undefined,
+	};
+}
+
 function readModels(): unknown[] {
 	const path = join(HERE, "..", "models.json");
 	return JSON.parse(readFileSync(path, "utf8")) as unknown[];
@@ -105,20 +142,20 @@ export default function (pi: ExtensionAPI) {
 			oauth: {
 				name: `OpenAI ChatGPT (${account.label})`,
 				isSubscription: true,
-				login: async (callbacks: OAuthCallbacks) => {
-					const method = await callbacks.prompt({
-						type: "select",
+				login: async (callbacks: OAuthLoginCallbacks): Promise<OAuthCredentials> => {
+					const method = await callbacks.onSelect({
 						message: `Sign in to ChatGPT for "${account.label}"`,
 						options: [
 							{ id: "browser", label: "Browser login (default)" },
 							{ id: "device_code", label: "Device code login (headless)" },
 						],
 					});
-					if (method === "device_code") return loginDeviceCode(callbacks);
-					return loginBrowser(callbacks);
+					const legacy = legacyOAuthCallbacks(callbacks);
+					return method === "device_code" ? loginDeviceCode(legacy) : loginBrowser(legacy);
 				},
-				refreshToken: async (credential: Credential, signal?: AbortSignal) => refreshToken(credential, signal),
-				getApiKey: (credential: Credential) => credential.access,
+				refreshToken: async (credential: OAuthCredentials, signal: AbortSignal): Promise<OAuthCredentials> =>
+					refreshToken(oauthCredentials(credential), signal),
+				getApiKey: (credential: OAuthCredentials) => credential.access,
 			},
 		});
 	}
