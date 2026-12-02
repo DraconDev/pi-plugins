@@ -98,7 +98,7 @@ function legacyOAuthCallbacks(callbacks: OAuthLoginCallbacks) {
 	};
 }
 
-function oauthCredentials(credential: OAuthCredentials): Credential {
+function legacyCredential(credential: OAuthCredentials): Credential {
 	return {
 		type: "oauth",
 		access: credential.access,
@@ -106,6 +106,10 @@ function oauthCredentials(credential: OAuthCredentials): Credential {
 		expires: credential.expires,
 		accountId: typeof credential.accountId === "string" ? credential.accountId : undefined,
 	};
+}
+
+function oauthCredential(credential: Credential): OAuthCredentials {
+	return { ...credential };
 }
 
 function readModels(): unknown[] {
@@ -151,10 +155,11 @@ export default function (pi: ExtensionAPI) {
 						],
 					});
 					const legacy = legacyOAuthCallbacks(callbacks);
-					return method === "device_code" ? loginDeviceCode(legacy) : loginBrowser(legacy);
+					const credential = method === "device_code" ? await loginDeviceCode(legacy) : await loginBrowser(legacy);
+					return oauthCredential(credential);
 				},
 				refreshToken: async (credential: OAuthCredentials, signal: AbortSignal): Promise<OAuthCredentials> =>
-					refreshToken(oauthCredentials(credential), signal),
+					oauthCredential(await refreshToken(legacyCredential(credential), signal)),
 				getApiKey: (credential: OAuthCredentials) => credential.access,
 			},
 		});
