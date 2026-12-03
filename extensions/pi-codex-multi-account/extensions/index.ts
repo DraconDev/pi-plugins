@@ -167,10 +167,7 @@ export default function (pi: ExtensionAPI) {
 
 	const poolKey = readPoolKey();
 	if (poolKey) {
-		// Pi's standard Responses adapter should send the OpenAI-compatible
-		// request shape. Do not advertise Pi's Codex-only `additional_tools`
-		// bundle to the pool route, since that bundle is only valid with a
-		// ChatGPT OAuth token and the pool authenticates with an API key.
+		// Keep tools in the standard Responses request format for the pool.
 		const poolModels = (models as Record<string, unknown>[]).map(model => {
 			const compat = { ...((model.compat as Record<string, unknown>) ?? {}) };
 			delete compat.supportsAdditionalTools;
@@ -277,7 +274,7 @@ export default function (pi: ExtensionAPI) {
 					"  /fanout <task>                   run the task on every account in parallel",
 					"  /login codex-seat3               sign an account into its own slot",
 					"  /codex-accounts                  slots + pool, with reset times",
-					"  /codex-pool                      one provider backed by the whole pool",
+					"  /model codex-pool/gpt-6.2-astra  use the whole pool",
 					"",
 					"dashboard: http://127.0.0.1:2455   full guide: GUIDE.md next to this extension",
 				].join("\n"),
