@@ -1,0 +1,10 @@
+{
+  "name": "pi-workbuddy-free-only",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Show only free-promo WorkBuddy models in Pi, hiding the paid ones from /model and cycling",
+  "license": "MIT",
+  "pi": {
+    "extensions": ["extensions/workbuddy-free-only.js"]
+  }
+}
